@@ -27,9 +27,12 @@ html{overflow-x:clip}
 .intro p{color:#555f5c}.section-heading p{color:#555f5c}.gallery-card p{color:#535b58}.gallery-end{color:#806b48}.section-index,.image-note{color:#806d4d}.detail-row span{color:#806b48}.contact-main p{color:#535c59}.contact-links .empty-contact{color:#62665e}.contact-top{color:#806b48}.footer-contacts .contact-badge{color:#414944}.footer-contacts .badge-icon{color:#80633d}
 .hero-bottom{color:#c0c2be}.side-index{color:#b8bfbd}.desktop-nav{color:#e0e1dc}.contact-badge{color:#f0e9dc}.brand small{color:#c0c2be}.gallery-card p{font-size:11px}
 
-/* Keep the gallery's decorative closing rule clear of the final artwork caption. */
+/* Keep the gallery's decorative closing rule clear of the final artwork caption.
+   The closing rule (gallery-end) sits below the grid, so the only thing that can
+   make it touch a card is insufficient top spacing — give it room that scales
+   with the row gap and never collapses. */
 .gallery-grid{align-items:start;row-gap:clamp(48px,6vw,80px)}
 .gallery-card{min-width:0}
 .gallery-card-info{align-items:flex-start;padding-bottom:42px}
 .gallery-card-info>div{min-width:0}
-.gallery-end{position:relative;clear:both;margin-top:24px;padding-top:28px}
+.gallery-end{position:static;clear:none;margin-top:clamp(64px,6vw,88px);padding-top:30px}
