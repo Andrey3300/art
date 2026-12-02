@@ -35,6 +35,9 @@
   t.apply();renderDynamic();
   // The gallery is loaded from the server so works added in the admin panel appear without editing config.js.
   fetch('/api/works').then(response=>response.ok?response.json():Promise.reject()).then(items=>{if(Array.isArray(items)){works.splice(0,works.length,...items);renderDynamic();if(typeof schedule==='function')schedule();}}).catch(()=>{});
+  // Contact links are editable in the admin panel and stored server-side, so we
+  // override the config.js values with the latest saved settings.
+  fetch('/api/settings').then(response=>response.ok?response.json():Promise.reject()).then(s=>{if(s&&typeof s==='object'){['email','instagram','instagramHandle','otherSocial','otherSocialHandle','shop'].forEach(k=>{if(k in s)config[k]=s[k]});renderDynamic();}}).catch(()=>{});
   document.querySelectorAll('[data-language]').forEach(button=>button.addEventListener('click',()=>t.set(button.dataset.language)));
   document.addEventListener('exhibition:language',()=>{renderDynamic();schedule()});
   if(config.artistPhoto){const img=document.createElement('img');img.src=config.artistPhoto;img.alt=config.artistName ? `${isEn()?'Artist':'Художница'} ${config.artistName}` : (isEn()?'Artist portrait':'Портрет художницы');img.loading='lazy';document.querySelector('.about-emblem').append(img);}

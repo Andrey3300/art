@@ -23,15 +23,41 @@ if (!admin || !admin.email || !admin.hash || !admin.salt) {
   const salt=crypto.randomBytes(16).toString('hex'); admin={email:'admin@art.com',salt,hash:scrypt('654321',salt)}; writeJson(ADMIN_FILE,admin);
 }
 let addedWorks = readJson(WORKS_FILE, []);
+const SITE_FILE = path.join(DATA_DIR, 'site.json');
+const defaultSettings = {
+  email: sandbox.window.EXHIBITION.email || '',
+  instagram: sandbox.window.EXHIBITION.instagram || '',
+  instagramHandle: sandbox.window.EXHIBITION.instagramHandle || '',
+  otherSocial: sandbox.window.EXHIBITION.otherSocial || '',
+  otherSocialHandle: sandbox.window.EXHIBITION.otherSocialHandle || '',
+  shop: sandbox.window.EXHIBITION.shop || ''
+};
+const savedSettings = readJson(SITE_FILE, null);
+const settings = {...defaultSettings, ...(savedSettings && typeof savedSettings === 'object' ? savedSettings : {})};
 const sessions = new Map(), attempts = new Map();
 const mimeTypes={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
-function send(res,status,data,headers={}){const body=Buffer.isBuffer(data)?data:Buffer.from(typeof data==='string'?data:JSON.stringify(data));res.writeHead(status,{'Content-Type':Buffer.isBuffer(data)?'application/octet-stream':'application/json; charset=utf-8','Content-Length':body.length,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store',...headers});res.end(body)}
+function send(res,status,data,headers={}){const body=Buffer.isBuffer(data)?data:Buffer.from(typeof data==='string'?data:JSON.stringify(data));res.writeHead(status,{'Content-Type':Buffer.isBuffer(data)?'application/octet-stream':'application/json; charset=utf-8','Content-Length':body.length,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Referrer-Policy':'no-referrer',...headers});res.end(body)}
 function json(res,status,obj,headers={}){send(res,status,obj,headers)}
 function cookies(req){return Object.fromEntries((req.headers.cookie||'').split(';').map(x=>x.trim().split('=').map(decodeURIComponent)).filter(x=>x.length===2))}
 function session(req){const token=cookies(req).art_session;const s=sessions.get(token);if(!s)return null;if(s.expires<Date.now()){sessions.delete(token);return null}return s}
 function requireAuth(req,res){if(!session(req)){json(res,401,{error:'Требуется авторизация'});return false}return true}
 function readBody(req,limit=18*1024*1024){return new Promise((resolve,reject)=>{let size=0,chunks=[];req.on('data',c=>{size+=c.length;if(size>limit){reject(Object.assign(new Error('Слишком большой запрос'),{status:413}));req.destroy()}else chunks.push(c)});req.on('end',()=>{try{resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}'))}catch{reject(Object.assign(new Error('Некорректный JSON'),{status:400}))}});req.on('error',reject)})}
 function safeText(value,max=3000){return String(value??'').trim().slice(0,max)}
+function safeUrl(value, max=2000){
+  const s = String(value ?? '').trim();
+  if (!s || s.length > max) return null;
+  try { const u = new URL(s); if (u.protocol !== 'http:' && u.protocol !== 'https:') return null; return u.href; } catch { return null; }
+}
+function safeEmail(value, max=200){
+  const s = String(value ?? '').trim();
+  if (!s || s.length > max) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return null;
+  return s;
+}
+function deriveHandle(url){
+  if (!url) return '';
+  try { const u = new URL(url); const seg = u.pathname.split('/').filter(Boolean).pop(); return seg ? '@' + seg : ''; } catch { return ''; }
+}
 function publicWork(w){return w}
 function contentTypeOk(mime){return ['image/jpeg','image/png','image/webp'].includes(mime)}
 async function handler(req,res){
@@ -43,6 +69,7 @@ async function handler(req,res){
     if(!ok){entry.count++;attempts.set(ip,entry);return json(res,401,{error:'Неверный email или пароль'})}attempts.delete(ip);const token=crypto.randomBytes(32).toString('hex');sessions.set(token,{expires:Date.now()+8*60*60*1000});return json(res,200,{ok:true,email:admin.email},{'Set-Cookie':`art_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${req.headers['x-forwarded-proto']==='https'?'; Secure':''}`});
   }
   if(req.method==='GET'&&pathname==='/api/session')return json(res,200,{authenticated:!!session(req),email:session(req)?admin.email:null});
+  if(req.method==='GET'&&pathname==='/api/settings')return json(res,200,settings);
   if(req.method==='POST'&&pathname==='/api/logout'){const token=cookies(req).art_session;sessions.delete(token);return json(res,200,{ok:true},{'Set-Cookie':'art_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'});}
   if(pathname.startsWith('/api/')){
     if(!requireAuth(req,res))return;
@@ -51,6 +78,17 @@ async function handler(req,res){
       if(!crypto.timingSafeEqual(Buffer.from(currentHash,'hex'),Buffer.from(admin.hash,'hex')))return json(res,400,{error:'Текущий пароль указан неверно'});
       if(next.length<8||next.length>200)return json(res,400,{error:'Новый пароль должен содержать от 8 до 200 символов'});
       const salt=crypto.randomBytes(16).toString('hex');admin={...admin,salt,hash:scrypt(next,salt)};writeJson(ADMIN_FILE,admin);return json(res,200,{ok:true,message:'Пароль изменён'});
+    }
+    if(req.method==='POST'&&pathname==='/api/settings'){
+      const b=await readBody(req,20000);
+      const email=safeEmail(b.email), instagram=safeUrl(b.instagram), otherSocial=safeUrl(b.otherSocial), shop=safeUrl(b.shop);
+      if(!email)return json(res,400,{error:'Укажите корректный email'});
+      if(b.instagram!=null&&String(b.instagram).trim()!==''&&!instagram)return json(res,400,{error:'Ссылка на Instagram (RU) должна начинаться с http:// или https://'});
+      if(b.otherSocial!=null&&String(b.otherSocial).trim()!==''&&!otherSocial)return json(res,400,{error:'Ссылка на Instagram (EN) должна начинаться с http:// или https://'});
+      if(b.shop!=null&&String(b.shop).trim()!==''&&!shop)return json(res,400,{error:'Ссылка на сайт продаж должна начинаться с http:// или https://'});
+      const next={email, instagram:instagram||'', instagramHandle:deriveHandle(instagram), otherSocial:otherSocial||'', otherSocialHandle:deriveHandle(otherSocial), shop:shop||''};
+      Object.assign(settings,next); writeJson(SITE_FILE,settings);
+      return json(res,200,{ok:true,settings});
     }
     if(req.method==='POST'&&pathname==='/api/works'){
       const b=await readBody(req);const title=safeText(b.title,160),titleEn=safeText(b.titleEn,160),description=safeText(b.description,3000),descriptionEn=safeText(b.descriptionEn,3000);
@@ -69,6 +107,6 @@ async function handler(req,res){
   if(pathname.startsWith('/data/')||pathname==='/server.js'||pathname.startsWith('/.git/'))return json(res,404,{error:'Not found'});
   const rel=(pathname==='/'?'index.html':(pathname==='/admin'||pathname==='/admin/'?'admin/index.html':pathname.replace(/^\/+/,''))),file=path.resolve(ROOT,rel);if(!file.startsWith(ROOT+path.sep)&&file!==ROOT)return json(res,403,{error:'Forbidden'});
   if(!fs.existsSync(file)||!fs.statSync(file).isFile())return json(res,404,{error:'Not found'});
-  const ext=path.extname(file).toLowerCase(),stat=fs.statSync(file);res.writeHead(200,{'Content-Type':mimeTypes[ext]||'application/octet-stream','Content-Length':stat.size,'X-Content-Type-Options':'nosniff','Cache-Control':ext==='.html'?'no-cache':'public, max-age=3600'});if(req.method==='HEAD')return res.end();fs.createReadStream(file).pipe(res);
+  const ext=path.extname(file).toLowerCase(),stat=fs.statSync(file);res.writeHead(200,{'Content-Type':mimeTypes[ext]||'application/octet-stream','Content-Length':stat.size,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':ext==='.html'?'no-cache':'public, max-age=3600'});if(req.method==='HEAD')return res.end();fs.createReadStream(file).pipe(res);
 }
 http.createServer((req,res)=>handler(req,res).catch(err=>{if(!res.headersSent)json(res,err.status||500,{error:err.status?err.message:'Внутренняя ошибка сервера'});else res.destroy();})).listen(PORT,()=>console.log(`Exhibition server running at http://localhost:${PORT}`));
