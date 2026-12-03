@@ -77,7 +77,13 @@ async function handler(req,res){
       const body=await readBody(req,20000),current=String(body.currentPassword||''),next=String(body.newPassword||'');const currentHash=scrypt(current,admin.salt);
       if(!crypto.timingSafeEqual(Buffer.from(currentHash,'hex'),Buffer.from(admin.hash,'hex')))return json(res,400,{error:'Текущий пароль указан неверно'});
       if(next.length<8||next.length>200)return json(res,400,{error:'Новый пароль должен содержать от 8 до 200 символов'});
-      const salt=crypto.randomBytes(16).toString('hex');admin={...admin,salt,hash:scrypt(next,salt)};writeJson(ADMIN_FILE,admin);return json(res,200,{ok:true,message:'Пароль изменён'});
+      const salt=crypto.randomBytes(16).toString('hex'),updated={...admin,salt,hash:scrypt(next,salt)};
+      // Persist first, then switch the in-memory credentials, so memory and disk never disagree.
+      try{writeJson(ADMIN_FILE,updated)}catch(err){console.error('Cannot save admin.json:',err.message);return json(res,500,{error:'Не удалось сохранить новый пароль на сервере'})}
+      admin=updated;
+      // Sign out every other session; the current one stays active.
+      const currentToken=cookies(req).art_session;for(const token of sessions.keys())if(token!==currentToken)sessions.delete(token);
+      return json(res,200,{ok:true,message:'Пароль изменён. Используйте новый пароль при следующем входе.'});
     }
     if(req.method==='POST'&&pathname==='/api/settings'){
       const b=await readBody(req,20000);
