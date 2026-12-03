@@ -24,7 +24,7 @@
     ['#icarus-work .image-note','01 &nbsp; / &nbsp; THE WORK IN DETAIL'],['#hercules-work .image-note','02 &nbsp; / &nbsp; THE WORK IN DETAIL'],
     ['#icarus-work .feature-copy .micro','FEATURED WORK &nbsp; / &nbsp; 01'],['#hercules-work .feature-copy .micro','FEATURED WORK &nbsp; / &nbsp; 02'],
     ['#icarus-work h2','The Lament<br><em>for Icarus</em>'],['#hercules-work h2','Hercules<br><em>and Cerberus</em>'],
-    ['.feature-copy .link-button','LOOK CLOSER <span>↗</span>'],
+    ['.feature-copy .link-button','LOOK CLOSER <span>↗︎</span>'],
     ['#gallery .section-heading .micro','CHAPTER III &nbsp; / &nbsp; THE COLLECTION'],['#gallery h2','Art <em>beyond time.</em>'],['#gallery .section-heading p','Two myths. Two worlds.<br>One love of classical painting.'],['.gallery-end span:first-child','THE COLLECTION CONTINUES'],
     ['#about .micro','CHAPTER IV &nbsp; / &nbsp; THE ARTIST'],['#about h2','The art of<br><em>preserving beauty.</em>'],['.about-info > span','PRACTICE'],['#about .text-link span:last-child','CONTACT THE ARTIST'],
     ['.contact-top span:first-child','THE END &nbsp; / &nbsp; A NEW BEGINNING'],['.contact-main .micro','HAVE AN IDEA OR A QUESTION?'],['.contact-main h2','Let’s continue<br><em>the story together.</em>'],['.contact-main p','For collaborations, artistic projects<br>and discovering more work.'],['footer > a:last-child','BACK TO TOP ↑'],

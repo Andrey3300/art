@@ -36,3 +36,40 @@ html{overflow-x:clip}
 .gallery-card-info{align-items:flex-start;padding-bottom:42px}
 .gallery-card-info>div{min-width:0}
 .gallery-end{position:static;clear:none;margin-top:clamp(64px,6vw,88px);padding-top:30px}
+
+/* Звёздочка-эмблема — встроенный SVG вместо символа ✳ (U+2733), который на iOS/Android
+   превращается в зелёный эмодзи. Размер и цвет наследуются от текста. */
+.star-icon{display:inline-block;width:1em;height:1em;vertical-align:-.12em;fill:none;stroke:currentColor;stroke-width:1.15;stroke-linecap:round;flex:none;overflow:visible}
+.brand-mark{display:inline-flex;align-items:center;line-height:1}
+.intro-symbol{display:flex;justify-content:flex-end;line-height:1}
+.about-emblem>span{display:inline-flex;line-height:1}
+.badge-icon svg.mail-icon{width:15px;height:15px}
+
+/* Мобильная шапка: всё помещается в ширину экрана, страница не «ездит» вбок */
+html{overflow-x:hidden;overscroll-behavior-x:none}
+@supports (overflow:clip){html{overflow-x:clip}}
+.header>*{min-width:0}
+.brand,.language-switch,.menu-toggle{flex-shrink:0}
+@media(max-width:800px){
+ .header{gap:12px}
+ .brand{flex-shrink:1;min-width:0;overflow:hidden}
+ .brand>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .menu-toggle{flex-shrink:0}
+}
+@media(max-width:520px){
+ .header{padding:0 4%;gap:8px}
+ .brand{gap:8px;font-size:11px;letter-spacing:.08em}
+ .brand-mark{font-size:22px}
+ .brand small{font-size:6px;letter-spacing:.12em}
+ .language-switch{gap:2px;padding:3px}
+ .language-switch>button{padding:6px 6px;gap:4px;font-size:9px}
+ .language-switch>button svg{width:16px;height:11px}
+ .menu-toggle{width:38px;height:38px;padding:10px}
+ .mobile-contact-bar{gap:6px;padding:0 3%}
+ .mobile-contact-bar .contact-badge{padding:5px 8px;font-size:9px}
+}
+@media(max-width:360px){
+ .brand small{display:none}
+ .language-switch>button svg{display:none}
+ .mobile-contact-bar .contact-badge>span:last-child{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+}
